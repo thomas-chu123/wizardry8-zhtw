@@ -33,10 +33,28 @@ src="$HOME/Library/Application Support/Steam/steamapps/common/Wizardry8/Wizardry
 dest="$WINEPREFIX/drive_c/Games/Wizardry 8 Vanilla ZHTW"
 python3 tools/install_steam.py "$src" "$dest" --font "$HOME/Downloads/Cubic_11.ttf"
 cd "$dest" || exit 1
-wine Wiz8.exe
+wine Wiz8.exe /WINDOW
 ```
 
+`/WINDOW` 使用遊戲內建視窗模式，移除此參數可回到全螢幕。
+
 安裝程式會建立獨立副本，從原版封裝重建中文資源。副本的 `3DVideo.CFG` 首行為 `ZHTW`，讓遊戲載入 `Dll/srDD_ZHTW.dll`，再將顯示工作交給原版 OpenGL 驅動副本 `W8GL.dll`。若用 3DSetup 重新選擇 OpenGL，需手動將首行改回 `ZHTW` 才能繼續繪製中文。
+
+### Steam 版 OpenGL 清晰度
+
+維持原本能啟動的顯示模式。新版 `srDD_ZHTW.dll` 預設使用下列設定，可在遊戲目錄的 `wiz8_zh_tw.ini` 調整後重啟。
+
+```ini
+[OpenGL]
+FixTileEdges=1
+Anisotropy=8
+CrispUI=0
+```
+
+- `FixTileEdges=1` 將原版 OpenGL 的 `GL_CLAMP` 改為 `GL_CLAMP_TO_EDGE`，避免放大時取樣到貼圖外的黑邊。重複平鋪的材質維持原設定。設為 0 可關閉。
+- `Anisotropy` 針對具有 mipmap 的 RGB／RGBA 材質改善斜視細節，受驅動上限限制。為避免介面方格接縫，排除 128×128 RGB 貼圖，同尺寸的場景材質也會保留原本取樣。設為 1 關閉。
+- `CrispUI=1` 讓動態更新的 128×128 RGB 介面貼圖使用最近鄰放大。點陣字筆畫會比較分明，非整數縮放時可能出現粗細不均。設為 0 恢復原本取樣。
+- 以上選項不會增加貼圖解析度或改變字級。若驅動不支援各向異性過濾，會保留原有材質過濾。
 
 在 `Dll/wiz8_zh_tw.log` 檢查關鍵字筆數、`actual=Cubic 11` 和首個漢字的 `ink` 數值。Wine 若在產生新日誌前就退出，代表尚不能從舊日誌判斷本次是否載入。原版路線不含 Fan-Patch 的滑鼠、視窗或退出提示修正。要回到英文版，直接執行來源目錄的遊戲。兩份 Saves 不會自動同步，移除副本前請先保留新存檔。
 

@@ -34,7 +34,7 @@ def install(source: Path, target: Path, font: Path, compiler: str):
         subprocess.run([compiler, "-std=c++17", "-DW8_STEAM", "-fasm-blocks",
                         "-fms-extensions", "-mstackrealign", "-O2", "-static", "-shared",
                         ROOT / "src/wiz8_zh_tw.cpp", ROOT / "src/steam.def",
-                        "-lgdi32", "-luser32", "-o", module], check=True)
+                        "-lopengl32", "-lgdi32", "-luser32", "-o", module], check=True)
         shutil.copytree(source, stage)
         shutil.copyfile(stage / "Dll/srDD_OpenGL.dll", stage / "W8GL.dll")
         shutil.copyfile(module, stage / "Dll" / module.name)

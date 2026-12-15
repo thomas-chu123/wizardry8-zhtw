@@ -225,6 +225,9 @@ static void LogMsg(const char* fmt, ...) {
     fflush(g_logFile);
 }
 
+#ifdef W8_STEAM
+#include "steam_gl.h"
+#endif
 static uint32_t ParseHexRGB(const wchar_t* hex, uint32_t fallback) {
     if (!hex || !hex[0]) return fallback;
     if (hex[0] == L'#') ++hex;
@@ -293,6 +296,9 @@ static void LoadConfig(HMODULE hMod) {
     if (!slash) return;
     slash[1] = 0;
     if (wcscat_s(iniPath, MAX_PATH, L"wiz8_zh_tw.ini")) return;
+    g_fixTileEdges = GetPrivateProfileIntW(L"OpenGL", L"FixTileEdges", 1, iniPath) != 0;
+    g_anisotropy = GetPrivateProfileIntW(L"OpenGL", L"Anisotropy", 8, iniPath);
+    g_crispUI = GetPrivateProfileIntW(L"OpenGL", L"CrispUI", 0, iniPath) != 0;
 #else
     GetFullPathNameW(L"wiz8_zh_tw.ini", MAX_PATH, iniPath, nullptr);
 #endif
