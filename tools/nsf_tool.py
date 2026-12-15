@@ -21,7 +21,7 @@ import json
 import os
 import re
 import struct
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 ROOT = Path(__file__).resolve().parent.parent
 GAME_DIR = Path(os.environ.get("WIZ8_GAME_DIR", str(ROOT / "game" / "Wizardry8")))
@@ -48,7 +48,7 @@ def load_nsfs_from_slf(slf_path: Path) -> dict[str, bytes]:
             name = e[0:256].split(b"\x00")[0].decode("latin1", errors="ignore")
             off, ln, st = struct.unpack_from("<IIB", e, 256)
             if st == 0 and name.lower().endswith(".nsf"):
-                base = os.path.basename(name).upper()
+                base = PureWindowsPath(name).name.upper()
                 entries.append((base, off, ln))
         for base, off, ln in sorted(entries):
             f.seek(off)

@@ -1,6 +1,6 @@
 # 《巫術 8》（Wizardry 8）繁體中文補丁
 
-本專案為經典角色扮演遊戲《巫術 8》（*Wizardry 8*）**Fan-Patch 1.28 (build 6735)** 的**繁體中文（台灣慣用語）中文化補丁**。
+本專案提供《巫術 8》的台灣繁體中文補丁。Windows 版使用 Fan-Patch 1.28 build 6735，Steam macOS 原版可透過 Wine 直接啟動。
 
 安裝過程不修改任何原版遊戲封裝檔（`DATA.SLF`／`ENG.SLF`），提供一鍵安裝與一鍵還原工具，並完全相容原本的英文存檔。
 
@@ -18,6 +18,31 @@
 *NPC 對話畫面：上方對話氣泡與下方對話紀錄自動斷行，內文專有名詞採「中文 (English)」對照；右側關鍵字清單以「中文 原英文」雙語呈現並自動換行，下方輸入欄維持英文以確保對話判定與存檔 100% 相容。*
 
 ---
+
+## Steam macOS 原版搭配 Wine（實驗性）
+
+此路線使用 Steam Mac 安裝包內的 32 位元 `Wiz8.exe`。不需要 Fan-Patch、CFAgent 或 Remastered，也不會修改來源目錄。安裝工具只接受已核對的版本，SHA-256 為 `18a74ff61c65b8a2d4cfa11ffce82ad7fef022a94eaf0c2f217e479e981420d2`。其他 Steam 或 GOG 版本需另外驗證。
+
+1. 先以 Wine 執行原版，確認 OpenGL、32 位元色彩可正常啟動。已測試的解析度是 1280×1024，音效為 Miles Fast 2D Positional Audio。
+2. 準備 Python 3.10+、[LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw/releases) 的 macOS 工具鏈（將 bin 加到 PATH，或用 `--compiler` 指定 i686-w64-mingw32-clang++ 完整路徑），並下載[俐方體](https://github.com/ACh-K/Cubic-11)的 `Cubic_11.ttf`。
+3. 在專案根目錄執行以下指令。目標資料夾必須尚未存在。若已安裝，只需執行最後兩行並確認環境變數已設定。
+
+```bash
+export WINEPREFIX="$HOME/Library/Application Support/Wine/Wizardry8"
+src="$HOME/Library/Application Support/Steam/steamapps/common/Wizardry8/Wizardry 8.app/Contents/Resources/drive_c/Games/Wizardry 8"
+dest="$WINEPREFIX/drive_c/Games/Wizardry 8 Vanilla ZHTW"
+python3 tools/install_steam.py "$src" "$dest" --font "$HOME/Downloads/Cubic_11.ttf"
+cd "$dest" || exit 1
+wine Wiz8.exe
+```
+
+安裝程式會建立獨立副本，從原版封裝重建中文資源。副本的 `3DVideo.CFG` 首行為 `ZHTW`，讓遊戲載入 `Dll/srDD_ZHTW.dll`，再將顯示工作交給原版 OpenGL 驅動副本 `W8GL.dll`。若用 3DSetup 重新選擇 OpenGL，需手動將首行改回 `ZHTW` 才能繼續繪製中文。
+
+在 `Dll/wiz8_zh_tw.log` 檢查關鍵字筆數、`actual=Cubic 11` 和首個漢字的 `ink` 數值。Wine 若在產生新日誌前就退出，代表尚不能從舊日誌判斷本次是否載入。原版路線不含 Fan-Patch 的滑鼠、視窗或退出提示修正。要回到英文版，直接執行來源目錄的遊戲。兩份 Saves 不會自動同步，移除副本前請先保留新存檔。
+
+---
+
+## Windows 版安裝與常見問題
 
 ## 一、開始之前：請先準備好遊戲本體與 Fan-Patch 1.28
 

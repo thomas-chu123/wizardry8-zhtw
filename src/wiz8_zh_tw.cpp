@@ -1,5 +1,5 @@
-// Wizardry 8 (Fan-Patch 1.28 build 6735) Traditional Chinese Font Hook DLL
-// Loaded via cfagent1.28.dll proxy (forwards to cfagent1.28_orig.dll).
+// Wizardry 8 Traditional Chinese text support. W8_STEAM uses the original OpenGL renderer.
+// The default Fan-Patch 6735 build is loaded via cfagent1.28.dll proxy (forwards to cfagent1.28_orig.dll).
 // Renders Unicode characters >= 0x0100 (excluding spell icons 0xFFF0-0xFFF4)
 // via cached GDI bitmap glyphs matched to each SGP font's exact height and
 // dynamic 16BPP palette color, while preserving native .sti glyphs for ASCII.
@@ -15,6 +15,13 @@
 #include <unordered_map>
 #include <string>
 #include <vector>
+
+// Original Steam Mac bundle (Wiz8.exe) and Fan-Patch 6735 have distinct layouts.
+#ifdef W8_STEAM
+#define W8_ADDR(fan, steam) steam
+#else
+#define W8_ADDR(fan, steam) fan
+#endif
 
 // ---------------------------------------------------------------------------
 // SGP / Wizardry 8 (Fan-Patch 1.28 build 6735) exact memory layout
@@ -81,13 +88,13 @@ static auto& FontDefault      = *reinterpret_cast<int32_t*>(0x005FF5F0);
 static auto& FontDestBuffer   = *reinterpret_cast<uint32_t*>(0x005FF5F4);
 static auto& FontDestRegion   = *reinterpret_cast<SGPRect*>(0x005FF600);
 static auto& FontShadow16     = *reinterpret_cast<uint16_t*>(0x005FF610);
-static auto& FontDestWrap     = *reinterpret_cast<uint8_t*>(0x0065123C);
-static auto& FontForeground16 = *reinterpret_cast<uint16_t*>(0x0065123E);
-static auto& FontBackground16 = *reinterpret_cast<uint16_t*>(0x00651240);
-static auto& FontForeground8  = *reinterpret_cast<uint8_t*>(0x00651242);
-static auto& FontBackground8  = *reinterpret_cast<uint8_t*>(0x00651243);
-static auto* FontObjs         =  reinterpret_cast<SGPVObject**>(0x006EBAC0);
-static auto& pFManager        = *reinterpret_cast<FontManager**>(0x006EBB24);
+static auto& FontDestWrap     = *reinterpret_cast<uint8_t*>(W8_ADDR(0x0065123C, 0x00650E38));
+static auto& FontForeground16 = *reinterpret_cast<uint16_t*>(W8_ADDR(0x0065123E, 0x00650E3A));
+static auto& FontBackground16 = *reinterpret_cast<uint16_t*>(W8_ADDR(0x00651240, 0x00650E3C));
+static auto& FontForeground8  = *reinterpret_cast<uint8_t*>(W8_ADDR(0x00651242, 0x00650E3E));
+static auto& FontBackground8  = *reinterpret_cast<uint8_t*>(W8_ADDR(0x00651243, 0x00650E3F));
+static auto* FontObjs         =  reinterpret_cast<SGPVObject**>(W8_ADDR(0x006EBAC0, 0x006EB6A0));
+static auto& pFManager        = *reinterpret_cast<FontManager**>(W8_ADDR(0x006EBB24, 0x006EB704));
 
 // Engine helper functions in Wiz8_v128.exe (build 6735)
 using vswprintf_t    = int (__cdecl*)(wchar_t*, const wchar_t*, va_list);
@@ -119,70 +126,70 @@ using AreaConfigure_t = void (__thiscall*)(void*, const SGPRect*, int32_t, uint3
 
 static inline vswprintf_t  GameVswprintf() { return *reinterpret_cast<vswprintf_t*>(0x005EB1F0); }
 static inline Malloc_t     GameMalloc()    { return *reinterpret_cast<Malloc_t*>(0x005EB1A0); }
-static auto& GameFont12Point1         = *reinterpret_cast<int32_t*>(0x00683A50);
-static auto GameFileRead              = reinterpret_cast<FileRead_t>(0x00404F50);
-static auto GameLockSurface           = reinterpret_cast<LockSurf_t>(0x00402C40);
-static auto GameUnlockSurface         = reinterpret_cast<UnlockSurf_t>(0x00402CE0);
-static auto GameSetFontShadow         = reinterpret_cast<SetFontShadow_t>(0x00406D40);
-static auto GameGetFontHeight         = reinterpret_cast<GetFontHeight_t>(0x004072A0);
-static auto GameGet16BPPColor         = reinterpret_cast<Get16BPP_t>(0x00410560);
-static auto GameBltIsClipped          = reinterpret_cast<BltClipped_t>(0x00412160);
-static auto GameBlt8Mono              = reinterpret_cast<Blt8Mono_t>(0x00410800);
-static auto GameBlt8Trans             = reinterpret_cast<Blt8Trans_t>(0x00410AA0);
-static auto GameBlt16Mono             = reinterpret_cast<Blt16Mono_t>(0x00411240);
-static auto GameBlt16Trans            = reinterpret_cast<Blt16Trans_t>(0x00411E90);
-static auto GameInvalidate            = reinterpret_cast<Invalidate_t>(0x00422E30);
-static auto GameW8TextBufferDtor      = reinterpret_cast<TextBufferDtor_t>(0x004F3560);
-static auto GameDrawWrappedTextLine   = reinterpret_cast<DrawWrappedTextLine_t>(0x005D0630);
-static auto GameDialogTextEntryCtor   = reinterpret_cast<DialogTextEntryCtor_t>(0x005D10F0);
-static auto GameAreaConfigure         = reinterpret_cast<AreaConfigure_t>(0x005D16E0);
-static auto GameAreaSelectEntry       = reinterpret_cast<AreaSelectEntry_t>(0x005D1F20);
-static auto GameAreaClearSelection    = reinterpret_cast<AreaClearSelection_t>(0x005D1F70);
-static auto GameOpDelete              = reinterpret_cast<OpDelete_t>(0x005E1CB0);
-static auto GameOpNew                 = reinterpret_cast<OpNew_t>(0x005E1D80);
+static auto& GameFont12Point1         = *reinterpret_cast<int32_t*>(W8_ADDR(0x00683A50, 0x00683648));
+static auto GameFileRead              = reinterpret_cast<FileRead_t>(W8_ADDR(0x00404F50, 0x00404EA0));
+static auto GameLockSurface           = reinterpret_cast<LockSurf_t>(W8_ADDR(0x00402C40, 0x00402B90));
+static auto GameUnlockSurface         = reinterpret_cast<UnlockSurf_t>(W8_ADDR(0x00402CE0, 0x00402C30));
+static auto GameSetFontShadow         = reinterpret_cast<SetFontShadow_t>(W8_ADDR(0x00406D40, 0x00406C90));
+static auto GameGetFontHeight         = reinterpret_cast<GetFontHeight_t>(W8_ADDR(0x004072A0, 0x004071F0));
+static auto GameGet16BPPColor         = reinterpret_cast<Get16BPP_t>(W8_ADDR(0x00410560, 0x004104B0));
+static auto GameBltIsClipped          = reinterpret_cast<BltClipped_t>(W8_ADDR(0x00412160, 0x004120B0));
+static auto GameBlt8Mono              = reinterpret_cast<Blt8Mono_t>(W8_ADDR(0x00410800, 0x00410750));
+static auto GameBlt8Trans             = reinterpret_cast<Blt8Trans_t>(W8_ADDR(0x00410AA0, 0x004109F0));
+static auto GameBlt16Mono             = reinterpret_cast<Blt16Mono_t>(W8_ADDR(0x00411240, 0x00411190));
+static auto GameBlt16Trans            = reinterpret_cast<Blt16Trans_t>(W8_ADDR(0x00411E90, 0x00411DE0));
+static auto GameInvalidate            = reinterpret_cast<Invalidate_t>(W8_ADDR(0x00422E30, 0x00422D50));
+static auto GameW8TextBufferDtor      = reinterpret_cast<TextBufferDtor_t>(W8_ADDR(0x004F3560, 0x004F3480));
+static auto GameDrawWrappedTextLine   = reinterpret_cast<DrawWrappedTextLine_t>(W8_ADDR(0x005D0630, 0x005D0590));
+static auto GameDialogTextEntryCtor   = reinterpret_cast<DialogTextEntryCtor_t>(W8_ADDR(0x005D10F0, 0x005D1050));
+static auto GameAreaConfigure         = reinterpret_cast<AreaConfigure_t>(W8_ADDR(0x005D16E0, 0x005D1640));
+static auto GameAreaSelectEntry       = reinterpret_cast<AreaSelectEntry_t>(W8_ADDR(0x005D1F20, 0x005D1E80));
+static auto GameAreaClearSelection    = reinterpret_cast<AreaClearSelection_t>(W8_ADDR(0x005D1F70, 0x005D1ED0));
+static auto GameOpDelete              = reinterpret_cast<OpDelete_t>(W8_ADDR(0x005E1CB0, 0x005E1C10));
+static auto GameOpNew                 = reinterpret_cast<OpNew_t>(W8_ADDR(0x005E1D80, 0x005E1CE0));
 
 // Target addresses to hook in Wiz8_v128.exe (build 6735)
-static constexpr uintptr_t ADDR_StringPixLengthArg           = 0x00406F50;
-static constexpr uintptr_t ADDR_StringNPixLength             = 0x00407040;
-static constexpr uintptr_t ADDR_StringPixLength              = 0x004070C0;
-static constexpr uintptr_t ADDR_mprintf                      = 0x00407310;
-static constexpr uintptr_t ADDR_VarFindFontRightCoordinates  = 0x004074D0;
-static constexpr uintptr_t ADDR_VarFindFontCenterCoordinates = 0x004075E0;
-static constexpr uintptr_t ADDR_gprintf                      = 0x00407700;
-static constexpr uintptr_t ADDR_gprintfDirty                 = 0x00407880;
-static constexpr uintptr_t ADDR_gprintf_buffer               = 0x00407AC0;
-static constexpr uintptr_t ADDR_mprintf_buffer               = 0x00407C30;
-static constexpr uintptr_t ADDR_W8TextBuffer_UpdateLayout    = 0x004F3690;
-static constexpr uintptr_t ADDR_W8TextBuffer_CopyTextTo      = 0x004F3A70;
-static constexpr uintptr_t ADDR_ReadNpcSubquote              = 0x0055A363;
-static constexpr uintptr_t ADDR_ReadNpcSubquote_Ok           = 0x0055A3CB;
-static constexpr uintptr_t ADDR_ReadNpcSubquote_Fail         = 0x0055A2F8;
-static constexpr uintptr_t ADDR_NpcCtrl_CallCfgCtor          = 0x0055E0A2;
-static constexpr uintptr_t ADDR_NpcCtrl_CallCfgExpand        = 0x0055E3AA;
-static constexpr uintptr_t ADDR_NpcCtrl_CallCfgCollapse      = 0x0055E52C;
+static constexpr uintptr_t ADDR_StringPixLengthArg           = W8_ADDR(0x00406F50, 0x00406EA0);
+static constexpr uintptr_t ADDR_StringNPixLength             = W8_ADDR(0x00407040, 0x00406F90);
+static constexpr uintptr_t ADDR_StringPixLength              = W8_ADDR(0x004070C0, 0x00407010);
+static constexpr uintptr_t ADDR_mprintf                      = W8_ADDR(0x00407310, 0x00407260);
+static constexpr uintptr_t ADDR_VarFindFontRightCoordinates  = W8_ADDR(0x004074D0, 0x00407420);
+static constexpr uintptr_t ADDR_VarFindFontCenterCoordinates = W8_ADDR(0x004075E0, 0x00407530);
+static constexpr uintptr_t ADDR_gprintf                      = W8_ADDR(0x00407700, 0x00407650);
+static constexpr uintptr_t ADDR_gprintfDirty                 = W8_ADDR(0x00407880, 0x004077D0);
+static constexpr uintptr_t ADDR_gprintf_buffer               = W8_ADDR(0x00407AC0, 0x00407A10);
+static constexpr uintptr_t ADDR_mprintf_buffer               = W8_ADDR(0x00407C30, 0x00407B80);
+static constexpr uintptr_t ADDR_W8TextBuffer_UpdateLayout    = W8_ADDR(0x004F3690, 0x004F35B0);
+static constexpr uintptr_t ADDR_W8TextBuffer_CopyTextTo      = W8_ADDR(0x004F3A70, 0x004F3990);
+static constexpr uintptr_t ADDR_ReadNpcSubquote              = W8_ADDR(0x0055A363, 0x0055A1E3);
+static constexpr uintptr_t ADDR_ReadNpcSubquote_Ok           = W8_ADDR(0x0055A3CB, 0x0055A24B);
+static constexpr uintptr_t ADDR_ReadNpcSubquote_Fail         = W8_ADDR(0x0055A2F8, 0x0055A178);
+static constexpr uintptr_t ADDR_NpcCtrl_CallCfgCtor          = W8_ADDR(0x0055E0A2, 0x0055DF52);
+static constexpr uintptr_t ADDR_NpcCtrl_CallCfgExpand        = W8_ADDR(0x0055E3AA, 0x0055E25A);
+static constexpr uintptr_t ADDR_NpcCtrl_CallCfgCollapse      = W8_ADDR(0x0055E52C, 0x0055E3DC);
 static constexpr uintptr_t ADDR_IAT_swprintf                 = 0x005EB188;
-static constexpr uintptr_t ADDR_ShowNotice_WordBreak         = 0x0058AF27;
-static constexpr uintptr_t ADDR_ShowNotice_BreakYes          = 0x0058AF49;
-static constexpr uintptr_t ADDR_ShowNotice_BreakNo           = 0x0058AF3E;
-static constexpr uintptr_t ADDR_MeasureWrappedText           = 0x005D00F0;
-static constexpr uintptr_t ADDR_DrawWrappedText              = 0x005D0810;
-static constexpr uintptr_t ADDR_W8DialogTextEntry_Dtor       = 0x005D10C0;
-static constexpr uintptr_t ADDR_DialogTextArea_CallEntryCtor = 0x005D1811;
-static constexpr uintptr_t ADDR_DialogTextArea_ScrollDown    = 0x005D1B80;
-static constexpr uintptr_t ADDR_DialogTextArea_HitTestEntry  = 0x005D1E70;
-static constexpr uintptr_t ADDR_DialogTextArea_UpdateSelPt   = 0x005D1FC0;
+static constexpr uintptr_t ADDR_ShowNotice_WordBreak         = W8_ADDR(0x0058AF27, 0x0058AE17);
+static constexpr uintptr_t ADDR_ShowNotice_BreakYes          = W8_ADDR(0x0058AF49, 0x0058AE39);
+static constexpr uintptr_t ADDR_ShowNotice_BreakNo           = W8_ADDR(0x0058AF3E, 0x0058AE2E);
+static constexpr uintptr_t ADDR_MeasureWrappedText           = W8_ADDR(0x005D00F0, 0x005D0050);
+static constexpr uintptr_t ADDR_DrawWrappedText              = W8_ADDR(0x005D0810, 0x005D0770);
+static constexpr uintptr_t ADDR_W8DialogTextEntry_Dtor       = W8_ADDR(0x005D10C0, 0x005D1020);
+static constexpr uintptr_t ADDR_DialogTextArea_CallEntryCtor = W8_ADDR(0x005D1811, 0x005D1771);
+static constexpr uintptr_t ADDR_DialogTextArea_ScrollDown    = W8_ADDR(0x005D1B80, 0x005D1AE0);
+static constexpr uintptr_t ADDR_DialogTextArea_HitTestEntry  = W8_ADDR(0x005D1E70, 0x005D1DD0);
+static constexpr uintptr_t ADDR_DialogTextArea_UpdateSelPt   = W8_ADDR(0x005D1FC0, 0x005D1F20);
 static constexpr uintptr_t ADDR_SGPExit_CheckErrorMsg        = 0x00401890;
 static constexpr uintptr_t ADDR_SGPExit_CheckErrorMsg_Resume = 0x00401895;
 static constexpr uintptr_t ADDR_WndProc_CallQueueWheel       = 0x0040151B;
-static constexpr uintptr_t ADDR_QueueEvent                   = 0x00401FB0;
-static constexpr uintptr_t ADDR_MouseHandler                 = 0x00401C90;
+static constexpr uintptr_t ADDR_QueueEvent                   = W8_ADDR(0x00401FB0, 0x00401F90);
+static constexpr uintptr_t ADDR_MouseHandler                 = W8_ADDR(0x00401C90, 0x00401C70);
 static constexpr uintptr_t ADDR_IAT_GetCursorPos             = 0x005EB250;
 static constexpr uintptr_t ADDR_IAT_SetCursorPos             = 0x005EB254;
-static constexpr uintptr_t ADDR_gzErrorMsg                   = 0x006509AC;
-static constexpr uintptr_t ADDR_ghWindow                     = 0x00659AD4;
-static constexpr uintptr_t ADDR_g_fullscreen                 = 0x00604039;
-static constexpr uintptr_t ADDR_gfApplicationActive          = 0x006F0A50;
-static constexpr uintptr_t ADDR_fResizing                    = 0x006511BE;
+static constexpr uintptr_t ADDR_gzErrorMsg                   = W8_ADDR(0x006509AC, 0x006505AC);
+static constexpr uintptr_t ADDR_ghWindow                     = W8_ADDR(0x00659AD4, 0x006596CC);
+static constexpr uintptr_t ADDR_g_fullscreen                 = W8_ADDR(0x00604039, 0x00603C39);
+static constexpr uintptr_t ADDR_gfApplicationActive          = W8_ADDR(0x006F0A50, 0x006F0630);
+static constexpr uintptr_t ADDR_fResizing                    = W8_ADDR(0x006511BE, 0x00650DBA);
 
 // ---------------------------------------------------------------------------
 // Config & Logging
@@ -278,7 +285,17 @@ static HANDLE LoadPrivateFontFromFile(HMODULE hMod, const wchar_t* relPath) {
 
 static void LoadConfig(HMODULE hMod) {
     wchar_t iniPath[MAX_PATH] = {};
+#ifdef W8_STEAM
+    // The renderer loader sets the current directory to Dll.
+    DWORD len = GetModuleFileNameW(hMod, iniPath, MAX_PATH);
+    if (!len || len >= MAX_PATH) return;
+    wchar_t* slash = wcsrchr(iniPath, L'\\');
+    if (!slash) return;
+    slash[1] = 0;
+    if (wcscat_s(iniPath, MAX_PATH, L"wiz8_zh_tw.ini")) return;
+#else
     GetFullPathNameW(L"wiz8_zh_tw.ini", MAX_PATH, iniPath, nullptr);
+#endif
     GetPrivateProfileStringW(L"Font", L"FaceName", L"PMingLiU", g_fontFace, 64, iniPath);
     GetPrivateProfileStringW(L"Font", L"FontFile", L"", g_fontFile, MAX_PATH, iniPath);
     g_minCjkPx = static_cast<int>(GetPrivateProfileIntW(L"Font", L"MinPx", 0, iniPath));
@@ -964,6 +981,15 @@ static void RenderStringToBuffer(
                 }
             }
             const CachedGlyph& g = GetCachedGlyph(fontIdx, fontH, prof, ch);
+#ifdef W8_STEAM
+            static bool firstHan = true;
+            if (firstHan && ch >= 0x4e00 && ch <= 0x9fff) {
+                firstHan = false;
+                int ink = 0;
+                for (auto pixel : g.bits) if (pixel) ++ink;
+                LogMsg("First Han glyph U+%04X, advance=%d ink=%d", ch, g.advance, ink);
+            }
+#endif
             if ((FontDestWrap || autoTwoLineWrap) && (destx + g.width > wrapRight)) {
                 destx = x;
                 desty += lineStepY;
@@ -1148,7 +1174,7 @@ static bool __fastcall ShouldBreakShowNotice(uint16_t prevChar, uint16_t curChar
 static const uintptr_t g_showNoticeBreakYes = ADDR_ShowNotice_BreakYes;
 static const uintptr_t g_showNoticeBreakNo  = ADDR_ShowNotice_BreakNo;
 
-// Mid-function detour at 0x0058AF27 inside ShowNotice:
+// Mid-function detour at W8_ADDR(0x0058AF27, 0x0058AE17) inside ShowNotice:
 //   edi points to curChar (already advanced +2); [edi-2] is prevChar; ax == curChar
 static __declspec(naked) void Hook_ShowNotice_WordBreak() {
     __asm {
@@ -1736,7 +1762,7 @@ static void __fastcall Hook_W8DialogTextEntry_Dtor(void* self, void*) {
         EnterCriticalSection(&g_kwCS);
         g_keywordOrigMap.erase(self);
         LeaveCriticalSection(&g_kwCS);
-        *reinterpret_cast<uint32_t*>(self) = 0x005EF7E4u;
+        *reinterpret_cast<uint32_t*>(self) = W8_ADDR(0x005EF7E4u, 0x005EF894u);
         GameW8TextBufferDtor(self);
     }
 }
@@ -1993,7 +2019,7 @@ static int __cdecl Hook_Swprintf(wchar_t* dst, const wchar_t* fmt, ...) {
 
 // ---------------------------------------------------------------------------
 // Engine QoL Fixes for Fan-Patch 1.28 on Modern High-Res Windows
-// 1. SuppressExitErrorBeep: Wiz8.dll+0x2316D borrows gzErrorMsg (0x006509AC)
+// 1. SuppressExitErrorBeep: Wiz8.dll+0x2316D borrows gzErrorMsg (W8_ADDR(0x006509AC, 0x006505AC))
 //    as a temporary sprintf("%d") buffer when saving Launcher checkboxes to
 //    wiz8.ini and never clears it, leaving "0" in gzErrorMsg. On normal exit,
 //    SGPExit sees strlen(gzErrorMsg) > 0 and calls MessageBoxA(..., "0",
@@ -2005,6 +2031,7 @@ static int __cdecl Hook_Swprintf(wchar_t* dst, const wchar_t* fmt, ...) {
 //    of the window as a dead zone where the OS cursor is hidden and the 3D
 //    cursor is clamped off-screen at (640, 480) until dragged to top-left.
 // ---------------------------------------------------------------------------
+#ifndef W8_STEAM
 static void __cdecl ClearLauncherJunkErrorMsg() {
     char* msg = reinterpret_cast<char*>(ADDR_gzErrorMsg);
     if (!msg[0]) return;
@@ -2180,7 +2207,7 @@ static void InstallQoLFixes() {
         ClearLauncherJunkErrorMsg();
         const uint8_t* sig = reinterpret_cast<const uint8_t*>(ADDR_SGPExit_CheckErrorMsg);
         if (sig[0] == 0xBF && sig[1] == 0xAC && sig[2] == 0x09 && sig[3] == 0x65 && sig[4] == 0x00) {
-            WriteJmpHook(ADDR_SGPExit_CheckErrorMsg, &Hook_SGPExit_CheckErrorMsg, "SGPExit::CheckErrorMsg");
+            WriteJmpHook(ADDR_SGPExit_CheckErrorMsg, reinterpret_cast<void*>(&Hook_SGPExit_CheckErrorMsg), "SGPExit::CheckErrorMsg");
         } else {
             LogMsg("WARNING: SGPExit::CheckErrorMsg signature mismatch; skipping exit beep hook.");
         }
@@ -2198,7 +2225,7 @@ static void InstallQoLFixes() {
                     (ADDR_MouseHandler + 5) - (reinterpret_cast<uintptr_t>(g_mouseTrampoline) + 10));
                 std::memcpy(g_mouseTrampoline + 6, &backRel, 4);
                 g_origMouseHandler = reinterpret_cast<MouseHandler_t>(g_mouseTrampoline);
-                WriteJmpHook(ADDR_MouseHandler, &Hook_MouseHandler, "MouseHandler");
+                WriteJmpHook(ADDR_MouseHandler, reinterpret_cast<void*>(&Hook_MouseHandler), "MouseHandler");
             }
         } else {
             LogMsg("WARNING: MouseHandler signature mismatch; skipping mouse handler scale hook.");
@@ -2235,6 +2262,7 @@ static void InstallQoLFixes() {
     }
 }
 
+#endif
 // ---------------------------------------------------------------------------
 // Detour Installer (5-byte relative JMP)
 // ---------------------------------------------------------------------------
@@ -2258,33 +2286,33 @@ static void InstallFontHooks() {
     // Verify we are inside Wiz8_v128.exe build 6735 (mprintf starts with 81 EC 10 04 00 00)
     const uint8_t* sig = reinterpret_cast<const uint8_t*>(ADDR_mprintf);
     if (sig[0] != 0x81 || sig[1] != 0xEC || sig[2] != 0x10 || sig[3] != 0x04) {
-        LogMsg("WARNING: Wiz8_v128.exe signature mismatch at 0x%08X (%02X %02X %02X %02X); skipping hooks.",
+        LogMsg("WARNING: game signature mismatch at 0x%08X (%02X %02X %02X %02X); skipping hooks.",
                ADDR_mprintf, sig[0], sig[1], sig[2], sig[3]);
         return;
     }
 
-    WriteJmpHook(ADDR_StringPixLengthArg,           &Hook_StringPixLengthArg,           "StringPixLengthArg");
-    WriteJmpHook(ADDR_StringNPixLength,             &Hook_StringNPixLength,             "StringNPixLength");
-    WriteJmpHook(ADDR_StringPixLength,              &Hook_StringPixLength,              "StringPixLength");
-    WriteJmpHook(ADDR_mprintf,                      &Hook_mprintf,                      "mprintf");
-    WriteJmpHook(ADDR_VarFindFontRightCoordinates,  &Hook_VarFindFontRightCoordinates,  "VarFindFontRightCoordinates");
-    WriteJmpHook(ADDR_VarFindFontCenterCoordinates, &Hook_VarFindFontCenterCoordinates, "VarFindFontCenterCoordinates");
-    WriteJmpHook(ADDR_gprintf,                      &Hook_gprintf,                      "gprintf");
-    WriteJmpHook(ADDR_gprintfDirty,                 &Hook_gprintfDirty,                 "gprintfDirty");
-    WriteJmpHook(ADDR_gprintf_buffer,               &Hook_gprintf_buffer,               "gprintf_buffer");
-    WriteJmpHook(ADDR_mprintf_buffer,               &Hook_mprintf_buffer,               "mprintf_buffer");
+    WriteJmpHook(ADDR_StringPixLengthArg,           reinterpret_cast<void*>(&Hook_StringPixLengthArg),           "StringPixLengthArg");
+    WriteJmpHook(ADDR_StringNPixLength,             reinterpret_cast<void*>(&Hook_StringNPixLength),             "StringNPixLength");
+    WriteJmpHook(ADDR_StringPixLength,              reinterpret_cast<void*>(&Hook_StringPixLength),              "StringPixLength");
+    WriteJmpHook(ADDR_mprintf,                      reinterpret_cast<void*>(&Hook_mprintf),                      "mprintf");
+    WriteJmpHook(ADDR_VarFindFontRightCoordinates,  reinterpret_cast<void*>(&Hook_VarFindFontRightCoordinates),  "VarFindFontRightCoordinates");
+    WriteJmpHook(ADDR_VarFindFontCenterCoordinates, reinterpret_cast<void*>(&Hook_VarFindFontCenterCoordinates), "VarFindFontCenterCoordinates");
+    WriteJmpHook(ADDR_gprintf,                      reinterpret_cast<void*>(&Hook_gprintf),                      "gprintf");
+    WriteJmpHook(ADDR_gprintfDirty,                 reinterpret_cast<void*>(&Hook_gprintfDirty),                 "gprintfDirty");
+    WriteJmpHook(ADDR_gprintf_buffer,               reinterpret_cast<void*>(&Hook_gprintf_buffer),               "gprintf_buffer");
+    WriteJmpHook(ADDR_mprintf_buffer,               reinterpret_cast<void*>(&Hook_mprintf_buffer),               "mprintf_buffer");
 
     // CJK line-wrapping hooks (verify exact signatures before patching)
     const uint8_t* ulSig = reinterpret_cast<const uint8_t*>(ADDR_W8TextBuffer_UpdateLayout);
     if (ulSig[0] == 0x83 && ulSig[1] == 0xEC && ulSig[2] == 0x10 && ulSig[3] == 0x55) {
-        WriteJmpHook(ADDR_W8TextBuffer_UpdateLayout, &Hook_W8TextBuffer_UpdateLayout, "W8TextBuffer::UpdateLayout");
+        WriteJmpHook(ADDR_W8TextBuffer_UpdateLayout, reinterpret_cast<void*>(&Hook_W8TextBuffer_UpdateLayout), "W8TextBuffer::UpdateLayout");
     } else {
         LogMsg("WARNING: W8TextBuffer::UpdateLayout signature mismatch; skipping wrap hook.");
     }
 
     const uint8_t* snSig = reinterpret_cast<const uint8_t*>(ADDR_ShowNotice_WordBreak);
     if (snSig[0] == 0x66 && snSig[1] == 0x3D && snSig[2] == 0x20 && snSig[3] == 0x00) {
-        WriteJmpHook(ADDR_ShowNotice_WordBreak, &Hook_ShowNotice_WordBreak, "ShowNotice::WordBreak");
+        WriteJmpHook(ADDR_ShowNotice_WordBreak, reinterpret_cast<void*>(&Hook_ShowNotice_WordBreak), "ShowNotice::WordBreak");
     } else {
         LogMsg("WARNING: ShowNotice::WordBreak signature mismatch; skipping wrap hook.");
     }
@@ -2293,8 +2321,8 @@ static void InstallFontHooks() {
     const uint8_t* dwtSig = reinterpret_cast<const uint8_t*>(ADDR_DrawWrappedText);
     if (mwtSig[0] == 0x81 && mwtSig[1] == 0xEC && mwtSig[2] == 0x1C && mwtSig[3] == 0x0A &&
         dwtSig[0] == 0x81 && dwtSig[1] == 0xEC && dwtSig[2] == 0xA0 && dwtSig[3] == 0x01) {
-        WriteJmpHook(ADDR_MeasureWrappedText, &Hook_MeasureWrappedText, "PortraitQuote::MeasureWrappedText");
-        WriteJmpHook(ADDR_DrawWrappedText,    &Hook_DrawWrappedText,    "PortraitQuote::DrawWrappedText");
+        WriteJmpHook(ADDR_MeasureWrappedText, reinterpret_cast<void*>(&Hook_MeasureWrappedText), "PortraitQuote::MeasureWrappedText");
+        WriteJmpHook(ADDR_DrawWrappedText,    reinterpret_cast<void*>(&Hook_DrawWrappedText),    "PortraitQuote::DrawWrappedText");
     } else {
         LogMsg("WARNING: PortraitQuote Measure/DrawWrappedText signature mismatch (%02X %02X %02X %02X / %02X %02X %02X %02X); skipping bubble wrap hooks.",
                mwtSig[0], mwtSig[1], mwtSig[2], mwtSig[3], dwtSig[0], dwtSig[1], dwtSig[2], dwtSig[3]);
@@ -2308,7 +2336,7 @@ static void InstallFontHooks() {
     const uint8_t* htSig       = reinterpret_cast<const uint8_t*>(ADDR_DialogTextArea_HitTestEntry);
     const uint8_t* usSig       = reinterpret_cast<const uint8_t*>(ADDR_DialogTextArea_UpdateSelPt);
     if (callCtorSig[0] == 0xE8 && callCtorSig[1] == 0xDA && callCtorSig[2] == 0xF8 &&
-        dtorSig[0] == 0xC7 && dtorSig[1] == 0x01 && dtorSig[2] == 0xE4 && dtorSig[3] == 0xF7 &&
+        dtorSig[0] == 0xC7 && dtorSig[1] == 0x01 && dtorSig[2] == W8_ADDR(0xE4, 0x94) && dtorSig[3] == W8_ADDR(0xF7, 0xF8) &&
         copySig[0] == 0x8B && copySig[1] == 0x41 && copySig[2] == 0x34 && copySig[3] == 0x8B) {
         DWORD oldProt = 0;
         if (VirtualProtect(reinterpret_cast<void*>(ADDR_DialogTextArea_CallEntryCtor), 5, PAGE_EXECUTE_READWRITE, &oldProt)) {
@@ -2322,8 +2350,8 @@ static void InstallFontHooks() {
             LogMsg("Hooked W8DialogTextArea::AddEntry->EntryCtor CALL at 0x%08X -> %p",
                    ADDR_DialogTextArea_CallEntryCtor, &Hook_CreateDialogTextEntry);
         }
-        WriteJmpHook(ADDR_W8DialogTextEntry_Dtor, &Hook_W8DialogTextEntry_Dtor, "W8DialogTextEntry::~dtor");
-        WriteJmpHook(ADDR_W8TextBuffer_CopyTextTo, &Hook_W8TextBuffer_CopyTextTo, "W8TextBuffer::CopyTextTo");
+        WriteJmpHook(ADDR_W8DialogTextEntry_Dtor, reinterpret_cast<void*>(&Hook_W8DialogTextEntry_Dtor), "W8DialogTextEntry::~dtor");
+        WriteJmpHook(ADDR_W8TextBuffer_CopyTextTo, reinterpret_cast<void*>(&Hook_W8TextBuffer_CopyTextTo), "W8TextBuffer::CopyTextTo");
         // Widen W8NpcDialogueTextController::text_area right edge from 118px to 134px
         auto patchCall5 = [](uintptr_t site, void* target, const char* label) {
             const uint8_t* sig = reinterpret_cast<const uint8_t*>(site);
@@ -2338,15 +2366,15 @@ static void InstallFontHooks() {
                 LogMsg("Hooked %s CALL at 0x%08X -> %p", label, site, target);
             }
         };
-        patchCall5(ADDR_NpcCtrl_CallCfgCtor,     &Hook_NpcKeywordArea_Configure, "NpcCtrl::ctor->Configure");
-        patchCall5(ADDR_NpcCtrl_CallCfgExpand,   &Hook_NpcKeywordArea_Configure, "NpcCtrl::Expand->Configure");
-        patchCall5(ADDR_NpcCtrl_CallCfgCollapse, &Hook_NpcKeywordArea_Configure, "NpcCtrl::Collapse->Configure");
+        patchCall5(ADDR_NpcCtrl_CallCfgCtor,     reinterpret_cast<void*>(&Hook_NpcKeywordArea_Configure), "NpcCtrl::ctor->Configure");
+        patchCall5(ADDR_NpcCtrl_CallCfgExpand,   reinterpret_cast<void*>(&Hook_NpcKeywordArea_Configure), "NpcCtrl::Expand->Configure");
+        patchCall5(ADDR_NpcCtrl_CallCfgCollapse, reinterpret_cast<void*>(&Hook_NpcKeywordArea_Configure), "NpcCtrl::Collapse->Configure");
         if (sdSig[0] == 0x83 && sdSig[1] == 0xEC && sdSig[2] == 0x0C &&
             htSig[0] == 0x51 && htSig[1] == 0x53 && htSig[2] == 0x55 &&
             usSig[0] == 0x83 && usSig[1] == 0xEC && usSig[2] == 0x0C) {
-            WriteJmpHook(ADDR_DialogTextArea_ScrollDown,   &Hook_DialogTextArea_ScrollDown,             "W8DialogTextArea::ScrollDown");
-            WriteJmpHook(ADDR_DialogTextArea_HitTestEntry, &Hook_DialogTextArea_HitTestEntry,           "W8DialogTextArea::HitTestEntry");
-            WriteJmpHook(ADDR_DialogTextArea_UpdateSelPt,  &Hook_DialogTextArea_UpdateSelectionFromPoint,"W8DialogTextArea::UpdateSelectionFromPoint");
+            WriteJmpHook(ADDR_DialogTextArea_ScrollDown,   reinterpret_cast<void*>(&Hook_DialogTextArea_ScrollDown),             "W8DialogTextArea::ScrollDown");
+            WriteJmpHook(ADDR_DialogTextArea_HitTestEntry, reinterpret_cast<void*>(&Hook_DialogTextArea_HitTestEntry),           "W8DialogTextArea::HitTestEntry");
+            WriteJmpHook(ADDR_DialogTextArea_UpdateSelPt,  reinterpret_cast<void*>(&Hook_DialogTextArea_UpdateSelectionFromPoint),"W8DialogTextArea::UpdateSelectionFromPoint");
         }
     } else {
         LogMsg("WARNING: Keyword list hook signature mismatch; skipping keyword list hooks.");
@@ -2355,7 +2383,7 @@ static void InstallFontHooks() {
     // NSF NPC script UTF-8 hooks
     const uint8_t* nsfSig = reinterpret_cast<const uint8_t*>(ADDR_ReadNpcSubquote);
     if (nsfSig[0] == 0x25 && nsfSig[1] == 0xFF && nsfSig[2] == 0xFF && nsfSig[3] == 0x00) {
-        WriteJmpHook(ADDR_ReadNpcSubquote, &Hook_ReadNpcSubquote, "ReadNpcScriptQuote::Subquote");
+        WriteJmpHook(ADDR_ReadNpcSubquote, reinterpret_cast<void*>(&Hook_ReadNpcSubquote), "ReadNpcScriptQuote::Subquote");
         DWORD oldProt = 0;
         if (VirtualProtect(reinterpret_cast<void*>(ADDR_IAT_swprintf), 4, PAGE_READWRITE, &oldProt)) {
             *reinterpret_cast<Swprintf_t*>(ADDR_IAT_swprintf) = &Hook_Swprintf;
@@ -2366,14 +2394,19 @@ static void InstallFontHooks() {
         LogMsg("WARNING: ReadNpcScriptQuote signature mismatch; skipping NSF UTF-8 hook.");
     }
 
+#ifdef W8_STEAM
+    LogMsg("Steam text module initialized");
+#else
     InstallQoLFixes();
     LogMsg("All Font + CJK wrap + NSF UTF-8 + QoL hooks installed! FontFace=%ls JournalFace=%ls", g_fontFace, g_journalFace);
+#endif
 }
 
 // ---------------------------------------------------------------------------
 // Optional Runtime Diagnostics (enabled ONLY when [Debug] DiagTrace=1)
 // Traces startup mouse/cursor state + exit sound/exception/process calls.
 // ---------------------------------------------------------------------------
+#ifndef W8_STEAM
 static CRITICAL_SECTION g_diagCS;
 static bool             g_diagCSInit     = false;
 static FILE*            g_diagFile       = nullptr;
@@ -2760,11 +2793,31 @@ __declspec(dllexport) int __cdecl ExportedFunctionToGenerateLibFile() {
     return 0;
 }
 
+#endif
+
 BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID lpvReserved) {
     if (reason == DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(hinst);
         InitializeCriticalSection(&g_cacheCS);
         InitializeCriticalSection(&g_kwCS);
+#ifdef W8_STEAM
+        HMODULE game = GetModuleHandleW(nullptr);
+        if (reinterpret_cast<uintptr_t>(game) != 0x400000) return FALSE;
+        const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(game);
+        const auto* pe = reinterpret_cast<const IMAGE_NT_HEADERS*>(
+            reinterpret_cast<const BYTE*>(game) + dos->e_lfanew);
+        if (pe->FileHeader.TimeDateStamp != 0x3C26EEE6 ||
+            pe->OptionalHeader.SizeOfImage != 0x409261 ||
+            std::memcmp(reinterpret_cast<void*>(ADDR_mprintf), "\x81\xec\x10\x04", 4) != 0)
+            return FALSE;
+        // Renderer modules may be unloaded on a display mode change.
+        HMODULE pin;
+        if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                                reinterpret_cast<LPCWSTR>(hinst), &pin)) return FALSE;
+        LoadConfig(game);
+        LoadKeywordDisplayMap(game);
+        InstallFontHooks();
+#else
         LoadConfig(hinst);
         LogMsg("=== wiz8_zh_tw.dll attached ===");
         LoadKeywordDisplayMap(hinst);
@@ -2775,7 +2828,9 @@ BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID lpvReserved) {
 
         InstallFontHooks();
         StartDiagTrace();
+#endif
     } else if (reason == DLL_PROCESS_DETACH) {
+#ifndef W8_STEAM
         if (g_diagTrace) {
             InterlockedExchange(&g_diagStop, 1);
             DiagLog("=== DLL_PROCESS_DETACH lpvReserved=%p ===", lpvReserved);
@@ -2784,6 +2839,7 @@ BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID lpvReserved) {
                 g_diagFile = nullptr;
             }
         }
+#endif
         if (g_logFile) {
             fclose(g_logFile);
             g_logFile = nullptr;

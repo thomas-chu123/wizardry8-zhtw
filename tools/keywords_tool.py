@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 GAME_DIR = Path(os.environ.get("WIZ8_GAME_DIR", str(ROOT / "game" / "Wizardry8")))
 DATA_SLF = GAME_DIR / "Data" / "DATA.SLF"
 ITEMS_JSON = ROOT / "translations" / "dbs" / "items.json"
-OUT_JSON = ROOT / "translations" / "keywords.json"
+OUT_JSON = Path(os.environ.get("WIZ8_KEYWORDS_JSON", ROOT / "translations" / "keywords.json"))
 OUT_TXT = GAME_DIR / "Data" / "STRINGS" / "keywords_zh_tw.txt"
 
 sys.path.insert(0, str(ROOT / "tools"))

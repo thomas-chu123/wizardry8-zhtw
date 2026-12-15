@@ -1,0 +1,7 @@
+EXPORTS
+srDDConfigureDriver=W8GL.srDDConfigureDriver
+srDDGetDeviceCount=W8GL.srDDGetDeviceCount
+srDDGetDeviceName=W8GL.srDDGetDeviceName
+srDDGetDriverApiVersion=W8GL.srDDGetDriverApiVersion
+srDDGetDriverName=W8GL.srDDGetDriverName
+srDDInitDevice=W8GL.srDDInitDevice
