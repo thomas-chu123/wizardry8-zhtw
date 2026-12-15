@@ -543,6 +543,10 @@ static inline bool IsCubicFontName(const wchar_t* face) {
            (wcsstr(face, L"俐方體") != nullptr);
 }
 
+static bool IsNotoTC(const wchar_t* face) {
+    return !_wcsicmp(face, L"Noto Sans TC") || !_wcsicmp(face, L"Noto Sans TC Regular");
+}
+
 static inline int GetMinPxForFace(const wchar_t* face) {
     if (g_minCjkPx >= 10 && g_minCjkPx <= 16) return g_minCjkPx;
     // Cubic 11 maps 1:1 to its native 11x11 pixel grid at CreateFontW(-12, ...)
@@ -570,7 +574,9 @@ static HFONT GetOrCreateHFont(int px, bool isJournal, bool forceFallback = false
     const wchar_t* face = forceFallback ? L"PMingLiU" : (isJournal ? g_journalFace : g_fontFace);
     bool isPixelCustom = !forceFallback && IsCubicFontName(face);
     DWORD charset = forceFallback ? CHINESEBIG5_CHARSET : DEFAULT_CHARSET;
-    bool noto = _wcsicmp(face, L"Noto Sans TC") == 0;
+    bool noto = IsNotoTC(face);
+    // Wine indexes the bundled OTF by its legacy family (name ID 1).
+    if (noto) face = L"Noto Sans TC Regular";
     int weight = (!noto && !isJournal && !isPixelCustom && px >= 16) ? FW_BOLD : FW_NORMAL;
 
     HFONT hf = CreateFontW(
@@ -676,14 +682,21 @@ static const CachedGlyph& GetCachedGlyph(int32_t fontIdx, int fontHeight, const 
     CachedGlyph g;
     g.width   = w;
     g.height  = h;
-    g.isAlpha = !useFallback && _wcsicmp(activeFace, L"Noto Sans TC") == 0;
+    g.isAlpha = !useFallback && IsNotoTC(activeFace);
     g.bits.resize(w * h);
 
     const uint32_t* pixels = static_cast<const uint32_t*>(g_dibBits);
     for (int row = 0; row < h; ++row) {
         for (int col = 0; col < w; ++col) {
             uint32_t p = pixels[row * DIB_SIZE + col];
-            g.bits[row * w + col] = g.isAlpha ? uint8_t(p & 255) : ((p & 0x00FFFFFF) != 0);
+            int coverage = p & 255;
+            // Preserve antialiasing but increase contrast before UI magnification.
+            if (g.isAlpha && px <= 13) {
+                coverage = (coverage - 32) * 3 / 2;
+                if (coverage < 0) coverage = 0;
+                if (coverage > 255) coverage = 255;
+            }
+            g.bits[row * w + col] = g.isAlpha ? uint8_t(coverage) : ((p & 0x00FFFFFF) != 0);
         }
     }
 
