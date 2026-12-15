@@ -2068,6 +2068,8 @@ static __declspec(naked) void Hook_SGPExit_CheckErrorMsg() {
     }
 }
 
+#endif
+
 using GetCursorPos_t = BOOL (WINAPI*)(LPPOINT);
 using SetCursorPos_t = BOOL (WINAPI*)(int, int);
 using MouseHandler_t = LRESULT (CALLBACK*)(int, WPARAM, LPARAM);
@@ -2209,6 +2211,7 @@ static void __cdecl Hook_QueueMouseWheelEvent(uint16_t ev, uint32_t usParam, uin
 static bool WriteJmpHook(uintptr_t targetAddr, void* hookFunc, const char* name);
 
 static void InstallQoLFixes() {
+#ifndef W8_STEAM
     if (g_fixExitBeep) {
         ClearLauncherJunkErrorMsg();
         const uint8_t* sig = reinterpret_cast<const uint8_t*>(ADDR_SGPExit_CheckErrorMsg);
@@ -2219,6 +2222,7 @@ static void InstallQoLFixes() {
         }
     }
 
+#endif
     if (g_fixMouseScale) {
         const uint8_t* mhSig = reinterpret_cast<const uint8_t*>(ADDR_MouseHandler);
         if (mhSig[0] == 0x83 && mhSig[1] == 0xEC && mhSig[2] == 0x10 && mhSig[3] == 0x53 && mhSig[4] == 0x55) {
@@ -2250,7 +2254,7 @@ static void InstallQoLFixes() {
 
         // Scale WM_MOUSEWHEEL screen coordinates into 640x480 game coordinates before QueueEvent
         const uint8_t* mwSig = reinterpret_cast<const uint8_t*>(ADDR_WndProc_CallQueueWheel);
-        if (mwSig[0] == 0xE8 && mwSig[1] == 0x90 && mwSig[2] == 0x0A && mwSig[3] == 0x00 && mwSig[4] == 0x00) {
+        if (mwSig[0] == 0xE8 && mwSig[1] == W8_ADDR(0x90, 0x70) && mwSig[2] == 0x0A && mwSig[3] == 0x00 && mwSig[4] == 0x00) {
             DWORD oldP = 0;
             if (VirtualProtect(reinterpret_cast<void*>(ADDR_WndProc_CallQueueWheel), 5, PAGE_EXECUTE_READWRITE, &oldP)) {
                 uint8_t* p = reinterpret_cast<uint8_t*>(ADDR_WndProc_CallQueueWheel);
@@ -2268,7 +2272,6 @@ static void InstallQoLFixes() {
     }
 }
 
-#endif
 // ---------------------------------------------------------------------------
 // Detour Installer (5-byte relative JMP)
 // ---------------------------------------------------------------------------

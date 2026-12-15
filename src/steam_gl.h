@@ -83,6 +83,43 @@ static void ReplaceImport(HMODULE module, PROC original, PROC replacement) {
     }
 }
 
+static void InstallQoLFixes();
+
+// Steam 1.2.4 restores the outer window rectangle from this address when
+// reactivating the renderer. Its /WINDOW mode ignores 3DVideo.CFG dimensions.
+static constexpr uintptr_t ADDR_windowRect = 0x659610;
+static void ConfigureWindow() {
+    char size[32] = {};
+    unsigned width, height;
+    char extra;
+    DWORD len = GetEnvironmentVariableA("W8_WINDOW_SIZE", size, sizeof(size));
+    if (!len || len >= sizeof(size) || sscanf(size, "%ux%u%c", &width, &height, &extra) != 2 ||
+        width < 640 || width > 4096 || height < 480 || height > 3072 ||
+        width * 3 != height * 4 || *reinterpret_cast<BYTE*>(ADDR_g_fullscreen)) return;
+    HWND hwnd = *reinterpret_cast<HWND*>(ADDR_ghWindow);
+    if (width == 640) return;
+    RECT rc = {0, 0, LONG(width), LONG(height)};
+    if (!IsWindow(hwnd) || !AdjustWindowRect(&rc, GetWindowLongW(hwnd, GWL_STYLE), FALSE)) return;
+    RECT work;
+    if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0)) return;
+    int w = rc.right - rc.left, h = rc.bottom - rc.top;
+    int x = work.left + (work.right - work.left - w) / 2;
+    int y = work.top + (work.bottom - work.top - h) / 2;
+    if (x < work.left || y < work.top) {
+        LogMsg("Window %ux%u exceeds work area, keeping original size", width, height);
+        return;
+    }
+    if (SetWindowPos(hwnd, nullptr, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE)) {
+        GetWindowRect(hwnd, reinterpret_cast<RECT*>(ADDR_windowRect));
+        static bool installed = false;
+        if (!installed) {
+            installed = true;
+            InstallQoLFixes();
+        }
+        LogMsg("Window request %ux%u", width, height);
+    }
+}
+
 extern "C" void* __cdecl srDDInitDevice(unsigned index) {
     static HMODULE driver = LoadLibraryW(L"W8GL.dll");
     if (!driver) return nullptr;
@@ -92,5 +129,6 @@ extern "C" void* __cdecl srDDInitDevice(unsigned index) {
     if (g_fixTileEdges) ReplaceImport(driver, GetProcAddress(gl, "glTexParameteri"), (PROC)TextureParameter);
     if (g_anisotropy > 1) ReplaceImport(driver, GetProcAddress(gl, "glTexImage2D"), (PROC)Upload);
     if (g_crispUI) ReplaceImport(driver, GetProcAddress(gl, "glTexSubImage2D"), (PROC)Update);
+    ConfigureWindow();
     return init(index);
 }

@@ -1,5 +1,16 @@
 #!/bin/zsh
+# 視窗解析度（寬x高），只需修改下一行。原尺寸 640x480，放大可用 800x600 或 1024x768。
+WINDOW_SIZE="640x480"
+
 set -eu
+export W8_WINDOW_SIZE="${1:-$WINDOW_SIZE}"
+if [[ ! "$W8_WINDOW_SIZE" =~ '^[1-9][0-9]{2,3}x[1-9][0-9]{2,3}$' ]] ||
+   (( ${W8_WINDOW_SIZE%x*} < 640 || ${W8_WINDOW_SIZE%x*} > 4096 ||
+      ${W8_WINDOW_SIZE%x*} * 3 != ${W8_WINDOW_SIZE#*x} * 4 )); then
+    print -u2 '請使用 4:3 解析度，例如 640x480、800x600 或 1024x768。'
+    exit 2
+fi
+print "要求的遊戲視窗尺寸為 $W8_WINDOW_SIZE，若超出桌面可用範圍會保留原尺寸。"
 export WINEPREFIX="$HOME/Library/Application Support/Wine/Wizardry8"
 cd "$WINEPREFIX/drive_c/Games/Wizardry 8 Vanilla ZHTW"
 wine="$HOME/.local/bin/wine"

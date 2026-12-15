@@ -36,7 +36,7 @@ cd "$dest" || exit 1
 wine Wiz8.exe /WINDOW
 ```
 
-`/WINDOW` 使用遊戲內建視窗模式，移除此參數可回到全螢幕。
+`/WINDOW` 使用遊戲內建視窗模式，移除此參數可回到全螢幕。視窗預設為 640×480，不跟隨 `3DVideo.CFG`。搭配新版繁中 DLL，可在 `installer/launch_steam.command` 開頭修改 `WINDOW_SIZE="640x480"`，或執行 `W8_WINDOW_SIZE=800x600 wine Wiz8.exe /WINDOW` 單次放大。使用 4:3 尺寸，例如 800x600 或 1024x768。超出桌面工作區時會保留原尺寸。放大時請保留 `ScaleMouseCursor=1` 以換算滑鼠座標。
 
 安裝程式會建立獨立副本，從原版封裝重建中文資源。副本的 `3DVideo.CFG` 首行為 `ZHTW`，讓遊戲載入 `Dll/srDD_ZHTW.dll`，再將顯示工作交給原版 OpenGL 驅動副本 `W8GL.dll`。若用 3DSetup 重新選擇 OpenGL，需手動將首行改回 `ZHTW` 才能繼續繪製中文。
 
