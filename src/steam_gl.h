@@ -83,6 +83,7 @@ static void ReplaceImport(HMODULE module, PROC original, PROC replacement) {
     }
 }
 
+#include "steam_aa.h"
 static void InstallQoLFixes();
 
 // Steam 1.2.4 restores the outer window rectangle from this address when
@@ -129,6 +130,7 @@ extern "C" void* __cdecl srDDInitDevice(unsigned index) {
     if (g_fixTileEdges) ReplaceImport(driver, GetProcAddress(gl, "glTexParameteri"), (PROC)TextureParameter);
     if (g_anisotropy > 1) ReplaceImport(driver, GetProcAddress(gl, "glTexImage2D"), (PROC)Upload);
     if (g_crispUI) ReplaceImport(driver, GetProcAddress(gl, "glTexSubImage2D"), (PROC)Update);
+    SteamAA::Install(driver, gl);
     ConfigureWindow();
     return init(index);
 }

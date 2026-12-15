@@ -298,6 +298,12 @@ static void LoadConfig(HMODULE hMod) {
     if (wcscat_s(iniPath, MAX_PATH, L"wiz8_zh_tw.ini")) return;
     g_fixTileEdges = GetPrivateProfileIntW(L"OpenGL", L"FixTileEdges", 1, iniPath) != 0;
     g_anisotropy = GetPrivateProfileIntW(L"OpenGL", L"Anisotropy", 8, iniPath);
+    char af[8] = {};
+    DWORD afLen = GetEnvironmentVariableA("W8_AF", af, sizeof(af));
+    if (afLen && afLen < sizeof(af)) {
+        int value = atoi(af);
+        if (value >= 1 && value <= 16) g_anisotropy = value;
+    }
     g_crispUI = GetPrivateProfileIntW(L"OpenGL", L"CrispUI", 0, iniPath) != 0;
 #else
     GetFullPathNameW(L"wiz8_zh_tw.ini", MAX_PATH, iniPath, nullptr);
@@ -564,7 +570,8 @@ static HFONT GetOrCreateHFont(int px, bool isJournal, bool forceFallback = false
     const wchar_t* face = forceFallback ? L"PMingLiU" : (isJournal ? g_journalFace : g_fontFace);
     bool isPixelCustom = !forceFallback && IsCubicFontName(face);
     DWORD charset = forceFallback ? CHINESEBIG5_CHARSET : DEFAULT_CHARSET;
-    int weight = (!isJournal && !isPixelCustom && px >= 16) ? FW_BOLD : FW_NORMAL;
+    bool noto = _wcsicmp(face, L"Noto Sans TC") == 0;
+    int weight = (!noto && !isJournal && !isPixelCustom && px >= 16) ? FW_BOLD : FW_NORMAL;
 
     HFONT hf = CreateFontW(
         -px, 0, 0, 0,
@@ -573,7 +580,7 @@ static HFONT GetOrCreateHFont(int px, bool isJournal, bool forceFallback = false
         charset,
         OUT_DEFAULT_PRECIS,
         CLIP_DEFAULT_PRECIS,
-        NONANTIALIASED_QUALITY,
+        noto ? ANTIALIASED_QUALITY : NONANTIALIASED_QUALITY,
         DEFAULT_PITCH | FF_DONTCARE,
         face
     );
@@ -669,14 +676,14 @@ static const CachedGlyph& GetCachedGlyph(int32_t fontIdx, int fontHeight, const 
     CachedGlyph g;
     g.width   = w;
     g.height  = h;
-    g.isAlpha = false;
+    g.isAlpha = !useFallback && _wcsicmp(activeFace, L"Noto Sans TC") == 0;
     g.bits.resize(w * h);
 
     const uint32_t* pixels = static_cast<const uint32_t*>(g_dibBits);
     for (int row = 0; row < h; ++row) {
         for (int col = 0; col < w; ++col) {
             uint32_t p = pixels[row * DIB_SIZE + col];
-            g.bits[row * w + col] = ((p & 0x00FFFFFF) != 0) ? 1 : 0;
+            g.bits[row * w + col] = g.isAlpha ? uint8_t(p & 255) : ((p & 0x00FFFFFF) != 0);
         }
     }
 
@@ -762,24 +769,6 @@ static void BlitGlyph16(
 
     int32_t baseY = y + g.offsetY;
 
-    if (g.isAlpha) {
-        for (int row = 0; row < g.height; ++row) {
-            int32_t dy = baseY + row;
-            if (dy < cT || dy >= cB) continue;
-            uint16_t* dstRow = reinterpret_cast<uint16_t*>(reinterpret_cast<uint8_t*>(pDestBuf) + dy * pitchBytes);
-            const uint8_t* srcRow = &g.bits[row * g.width];
-            for (int col = 0; col < g.width; ++col) {
-                uint8_t a = srcRow[col];
-                if (a < 16) continue;
-                int32_t dx = x + col;
-                if (dx >= cL && dx < cR) {
-                    dstRow[dx] = BlendPixel16(dstRow[dx], fgColor, a);
-                }
-            }
-        }
-        return;
-    }
-
     // Pass 1: optional 1px drop shadow (+1, +1)
     if (drawShadow && g_enableShadow) {
         for (int row = 0; row < g.height; ++row) {
@@ -791,7 +780,7 @@ static void BlitGlyph16(
                 if (!srcRow[col]) continue;
                 int32_t dx = x + col + 1;
                 if (dx >= cL && dx < cR) {
-                    dstRow[dx] = shadowColor;
+                    dstRow[dx] = g.isAlpha ? BlendPixel16(dstRow[dx], shadowColor, srcRow[col]) : shadowColor;
                 }
             }
         }
@@ -807,7 +796,7 @@ static void BlitGlyph16(
             if (!srcRow[col]) continue;
             int32_t dx = x + col;
             if (dx >= cL && dx < cR) {
-                dstRow[dx] = fgColor;
+                dstRow[dx] = g.isAlpha ? BlendPixel16(dstRow[dx], fgColor, srcRow[col]) : fgColor;
             }
         }
     }

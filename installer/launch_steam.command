@@ -2,7 +2,21 @@
 # 視窗解析度（寬x高），只需修改下一行。原尺寸 640x480，放大可用 800x600 或 1024x768。
 WINDOW_SIZE="640x480"
 
+# 抗鋸齒擇一，OFF、SSAA2、SSAA4、MSAA4、MSAA8（受驅動上限限制）
+W8_AA="SSAA2"
+# 各向異性過濾，1 關閉，可用 2、4、8、16
+W8_AF=16
+
 set -eu
+case "$W8_AA" in
+    OFF|SSAA2|SSAA4|MSAA4|MSAA8) ;;
+    *) print -u2 "抗鋸齒模式錯誤：$W8_AA"; exit 2 ;;
+esac
+case "$W8_AF" in
+    1|2|4|8|16) ;;
+    *) print -u2 "材質過濾倍率錯誤：$W8_AF"; exit 2 ;;
+esac
+export W8_AA W8_AF
 export W8_WINDOW_SIZE="${1:-$WINDOW_SIZE}"
 if [[ ! "$W8_WINDOW_SIZE" =~ '^[1-9][0-9]{2,3}x[1-9][0-9]{2,3}$' ]] ||
    (( ${W8_WINDOW_SIZE%x*} < 640 || ${W8_WINDOW_SIZE%x*} > 4096 ||
