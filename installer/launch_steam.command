@@ -26,8 +26,24 @@ if [[ ! "$W8_WINDOW_SIZE" =~ '^[1-9][0-9]{2,3}x[1-9][0-9]{2,3}$' ]] ||
 fi
 print "要求的遊戲視窗尺寸為 $W8_WINDOW_SIZE，若超出桌面可用範圍會保留原尺寸。"
 export WINEPREFIX="$HOME/Library/Application Support/Wine/Wizardry8"
-cd "$WINEPREFIX/drive_c/Games/Wizardry 8 Vanilla ZHTW"
 wine="$HOME/.local/bin/wine"
+# The private prefix links to the original game and saves. Wine prefers
+# its bundled wow64cpu unless the native override is explicit.
+fixed="$WINEPREFIX-Rosetta11"
+if [[ -f "$fixed/wizardry8.sha256" && "${W8_ROSETTA_FIX:-1}" != 0 ]]; then
+    if [[ "$("$wine" --version)" != wine-11.0 ]] ||
+       ! (cd "$fixed" && shasum -a 256 -c wizardry8.sha256); then
+        print -u2 'Wine 版本或 Rosetta 修正檔已變更，請檢查後再啟動。'
+        exit 1
+    fi
+    export WINEPREFIX="$fixed"
+    export WINEDLLOVERRIDES="wow64cpu=n${WINEDLLOVERRIDES:+;$WINEDLLOVERRIDES}"
+fi
+cd "$WINEPREFIX/drive_c/Games/Wizardry 8 Vanilla ZHTW"
+game_args=(/WINDOW)
+if [[ "${W8_QUICK_LOAD:-0}" == 1 ]]; then
+    game_args+=(/LOAD)
+fi
 [[ -x "$wine" && -f Wiz8.exe && -f Dll/srDD_ZHTW.dll ]] || {
     print -u2 '找不到 Wine、Wiz8.exe 或繁中 DLL。'
     exit 1
@@ -42,7 +58,7 @@ for attempt in 1 2 3; do
     log="$PWD/LaunchLogs/start-$attempt.log"
     print "正在啟動《巫術 8》繁中版（$attempt/3）"
     started=$SECONDS
-    if "$wine" Wiz8.exe /WINDOW >"$log" 2>&1; then
+    if "$wine" Wiz8.exe "${game_args[@]}" >"$log" 2>&1; then
         exit 0
     else
         result=$?

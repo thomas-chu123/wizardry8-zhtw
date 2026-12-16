@@ -40,6 +40,22 @@ wine Wiz8.exe /WINDOW
 
 安裝程式會建立獨立副本，從原版封裝重建中文資源。副本的 `3DVideo.CFG` 首行為 `ZHTW`，讓遊戲載入 `Dll/srDD_ZHTW.dll`，再將顯示工作交給原版 OpenGL 驅動副本 `W8GL.dll`。若用 3DSetup 重新選擇 OpenGL，需手動將首行改回 `ZHTW` 才能繼續繪製中文。
 
+### Apple Silicon 的讀檔崩潰修正
+
+若 Wine 11.0 在啟動或讀檔時出現 `wow64cpu+0x1139`、`+0x123D`，讀取位址為 `00004ECD` 或 `00004DC9`，可使用 [WineHQ 60034 的 Rosetta 修正](https://bugs.winehq.org/attachment.cgi?id=81767)。這個方法只在 Apple Silicon、Wine Stable 11.0、現有 Wizardry8 環境測試過。
+
+先關閉遊戲。將 LLVM-MinGW 的 bin 目錄加入 PATH，下載並解開 [Wine 11.0 原始碼](https://github.com/wine-mirror/wine/archive/refs/tags/wine-11.0.tar.gz) 到 `build/wine-wine-11.0`，將上述附件存為 `build/wine-81767.patch`。工具會檢查來源檔案與修正檔的 SHA-256，輸出目錄需尚未存在。
+
+```sh
+bash tools/build_wow64cpu.sh build/wine-wine-11.0 build/wine-81767.patch build/rosetta11
+bash tools/setup_wine_rosetta.sh build/rosetta11/wow64cpu.dll
+zsh installer/launch_steam.command 800x600
+```
+
+啟動器會檢查專用環境 `~/Library/Application Support/Wine/Wizardry8-Rosetta11` 裡的 DLL，並指定 `wow64cpu=n`。遊戲目錄以符號連結指回原繁中副本，共用同一批存檔。直接執行 `wine Wiz8.exe` 會略過此設定。可用 `W8_ROSETTA_FIX=0` 暫時切回原 Wine 環境。設定 `W8_QUICK_LOAD=1` 會以遊戲的 `/LOAD` 載入最新快速存檔，遊戲會更新 `CurrentGame.SAV`。
+
+若 Sample Party 在 `BINKW32.DLL + 0x7B9E` 崩潰，需一併使用新版繁中 DLL。它會初始化影片播放器的 DirectDraw 指標，在無法建立畫面時使用遊戲既有的軟體繪製路徑。
+
 ### Steam 版 OpenGL 清晰度
 
 維持原本能啟動的顯示模式。新版 `srDD_ZHTW.dll` 預設使用下列設定，可在遊戲目錄的 `wiz8_zh_tw.ini` 調整後重啟。

@@ -2378,6 +2378,27 @@ static bool WriteJmpHook(uintptr_t targetAddr, void* hookFunc, const char* name)
     return true;
 }
 
+#ifdef W8_STEAM
+// The Steam movie player allocates 12 bytes but initializes only the first
+// eight. If DirectDraw mode setup fails, SetSurface(nullptr) leaves the
+// last pointer untouched. A null surface selects the game's software blit.
+static void* __fastcall InitMoviePlayer(void* player, void*) {
+    std::memset(player, 0, 12);
+    return player;
+}
+
+static void InstallMovieFix() {
+    constexpr uintptr_t ctor = 0x005E2F90;
+    const uint8_t signature[] = {
+        0x8b,0xc1, 0xc7,0x00,0,0,0,0, 0xc7,0x40,0x04,0,0,0,0, 0xc3
+    };
+    if (std::memcmp(reinterpret_cast<const void*>(ctor), signature, sizeof(signature)) == 0)
+        WriteJmpHook(ctor, reinterpret_cast<void*>(&InitMoviePlayer), "Bink player initialization");
+    else
+        LogMsg("Skipping movie fix: unknown player constructor");
+}
+#endif
+
 static void InstallFontHooks() {
     // Verify we are inside Wiz8_v128.exe build 6735 (mprintf starts with 81 EC 10 04 00 00)
     const uint8_t* sig = reinterpret_cast<const uint8_t*>(ADDR_mprintf);
@@ -2912,6 +2933,7 @@ BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID lpvReserved) {
                                 reinterpret_cast<LPCWSTR>(hinst), &pin)) return FALSE;
         LoadConfig(game);
         LoadKeywordDisplayMap(game);
+        InstallMovieFix();
         InstallFontHooks();
 #else
         LoadConfig(hinst);
