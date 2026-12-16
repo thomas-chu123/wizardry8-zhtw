@@ -304,6 +304,7 @@ static void LoadConfig(HMODULE hMod) {
         int value = atoi(af);
         if (value >= 1 && value <= 16) g_anisotropy = value;
     }
+    HDText::enabled = GetPrivateProfileIntW(L"OpenGL", L"HDText", 0, iniPath) != 0;
     g_crispUI = GetPrivateProfileIntW(L"OpenGL", L"CrispUI", 0, iniPath) != 0;
 #else
     GetFullPathNameW(L"wiz8_zh_tw.ini", MAX_PATH, iniPath, nullptr);
@@ -351,6 +352,9 @@ struct CachedGlyph {
     int advance;    // horizontal advance in pixels
     int offsetY;    // vertical offset relative to y
     bool isAlpha;   // true = 0..255 grayscale alpha, false = 0/1 crisp bitmap
+#ifdef W8_STEAM
+    std::vector<uint8_t> hd;
+#endif
     std::vector<uint8_t> bits;
 };
 
@@ -724,6 +728,41 @@ static const CachedGlyph& GetCachedGlyph(int32_t fontIdx, int fontHeight, const 
         g.advance = (!isJournal && px >= 13) ? (w + 1) : w;
     }
 
+#ifdef W8_STEAM
+    if (HDText::enabled && g.isAlpha && px <= 14) {
+        HFONT large = GetOrCreateHFont(px*2, isJournal, false);
+        auto box = GetFontRefBox(px*2, isJournal, false, large);
+        oldFont = SelectObject(g_memDC, large);
+        std::memset(g_dibBits, 0, DIB_SIZE * DIB_SIZE * 4);
+        TextOutW(g_memDC, 0, 0, &ch, 1);
+        GdiFlush();
+        SelectObject(g_memDC, oldFont);
+        g.hd.resize(w*h*4);
+        int rows = fontHeight <= px ? 2*fontHeight-3 : 2*px;
+        if (rows < 16) rows = 16;
+        int start = 2*(inkedMid-offY)+1-rows/2;
+        if (start < -2*offY) start = -2*offY;
+        int span = box.refMaxY-box.refMinY+1;
+        for (int r=0; r<rows; ++r) {
+            int first = r*span, end = first+span;
+            if (start+r < 0 || start+r >= 2*h) continue;
+            for (int c=0; c<2*w && c<DIB_SIZE; ++c) {
+                int sum = 0;
+                for (int t=first; t<end; ) {
+                    int next = (t/rows+1)*rows;
+                    if (next>end) next=end;
+                    sum += (next-t)*(pixels[(box.refMinY+t/rows)*DIB_SIZE+c]&255);
+                    t=next;
+                }
+                int a = (sum+span/2)/span;
+                a = (a-20)*5/4;
+                if (a<0) a=0;
+                if (a>255) a=255;
+                g.hd[(start+r)*2*w+c] = uint8_t(a);
+            }
+        }
+    }
+#endif
     auto res = g_glyphCache.emplace(key, std::move(g));
     return res.first->second;
 }
@@ -782,6 +821,39 @@ static void BlitGlyph16(
 
     int32_t baseY = y + g.offsetY;
 
+#ifdef W8_STEAM
+    bool hd = !g.hd.empty() && pitchBytes == 1280;
+    if (hd) {
+        EnsurePixelFormat16();
+        HDText::rgb565 = g_pf16.is565;
+        for (int r=0; r<g.height; ++r) {
+            int dy = baseY+r;
+            if (dy<cT || dy>=cB || dy<0 || dy>=480) continue;
+            for (int c=0; c<g.width; ++c) {
+                int dx=x+c;
+                if (dx<cL || dx>=cR || dx<0 || dx>=640) continue;
+                auto& p = HDText::screen[dy][dx];
+                uint16_t bg = pDestBuf[dy*640+dx];
+                // Adjacent lines may share the old low-resolution ink box.
+                bool overlap = p.valid && p.expected == bg;
+                p.valid = overlap || g.bits[r*g.width+c] != 0;
+                if (r && c && drawShadow && g_enableShadow && g.bits[(r-1)*g.width+c-1]) p.valid=true;
+                for (int i=0;i<4;++i) {
+                    int u=2*c+i%2, v=2*r+i/2;
+                    int index=v*2*g.width+u;
+                    uint16_t base=overlap ? p.samples[i] : bg;
+                    if (drawShadow && g_enableShadow && u && v) {
+                        int a=g.hd[index-2*g.width-1]/2;
+                        if (a) p.valid=true;
+                        base=BlendPixel16(base,shadowColor,a);
+                    }
+                    if (g.hd[index]) p.valid=true;
+                    p.samples[i]=BlendPixel16(base,fgColor,g.hd[index]);
+                }
+            }
+        }
+    }
+#endif
     // Pass 1: optional 1px drop shadow (+1, +1)
     if (drawShadow && g_enableShadow) {
         for (int row = 0; row < g.height; ++row) {
@@ -813,6 +885,19 @@ static void BlitGlyph16(
             }
         }
     }
+#ifdef W8_STEAM
+    if (hd) {
+        for (int r=0;r<g.height;++r) {
+            int dy=baseY+r;
+            if (dy<cT || dy>=cB || dy<0 || dy>=480) continue;
+            for (int c=0;c<g.width;++c) {
+                int dx=x+c;
+                if (dx>=cL && dx<cR && dx>=0 && dx<640)
+                    HDText::screen[dy][dx].expected=pDestBuf[dy*640+dx];
+            }
+        }
+    }
+#endif
 }
 
 // ---------------------------------------------------------------------------
