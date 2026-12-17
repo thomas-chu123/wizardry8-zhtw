@@ -23,9 +23,8 @@
 
 此路線使用 Steam Mac 安裝包內的 32 位元 `Wiz8.exe`。不需要 Fan-Patch、CFAgent 或 Remastered，也不會修改來源目錄。安裝工具只接受已核對的版本，SHA-256 為 `18a74ff61c65b8a2d4cfa11ffce82ad7fef022a94eaf0c2f217e479e981420d2`。其他 Steam 或 GOG 版本需另外驗證。
 
-1. 先依照 Wine 的安裝說明設定環境，並以 Wine 執行 Steam 原版，確認 OpenGL、32 位元色彩可正常啟動。已測試的解析度是 1280×1024，音效為 Miles Fast 2D Positional Audio。
-2. 下載[俐方體](https://github.com/ACh-K/Cubic-11)的 `Cubic_11.ttf`。
-3. 從專案 Releases 下載 macOS 安裝 ZIP，解壓後執行 `install_steam.command`，依提示選擇 Steam 遊戲資料夾和字型。安裝器會先偵測 Wine；若找不到，會提供 Wine 官方 macOS 安裝說明。安裝器會建立獨立繁中副本，並在桌面建立啟動命令。遊戲副本目標路徑必須尚未存在。
+1. 先依照 Wine 的安裝說明設定環境，並以 Wine 啟動 Steam 原版一次，確認遊戲能正常開啟。安裝器會只在繁中副本中設定 OpenGL 和 32-bit 色彩，不會更動 Steam 原版的顯示設定。
+2. 從專案 Releases 下載 macOS 安裝 ZIP，解壓後執行 `install_steam.command`，依提示選擇 Steam 遊戲資料夾。安裝器會先偵測 Wine；若找不到，會提供 Wine 官方 macOS 安裝說明。安裝器已附上俐方體字型與授權文件，會建立獨立繁中副本，並在桌面建立啟動命令。遊戲副本目標路徑必須尚未存在。
 
 若要從原始碼手動安裝，需準備 Python 3.10+、[LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw/releases) 的 macOS 工具鏈（將 bin 加到 PATH，或用 `--compiler` 指定 i686-w64-mingw32-clang++ 完整路徑），並執行：
 
