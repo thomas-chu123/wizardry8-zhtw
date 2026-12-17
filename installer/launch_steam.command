@@ -26,7 +26,23 @@ if [[ ! "$W8_WINDOW_SIZE" =~ '^[1-9][0-9]{2,3}x[1-9][0-9]{2,3}$' ]] ||
 fi
 print "要求的遊戲視窗尺寸為 $W8_WINDOW_SIZE，若超出桌面可用範圍會保留原尺寸。"
 export WINEPREFIX="$HOME/Library/Application Support/Wine/Wizardry8"
-wine="$HOME/.local/bin/wine"
+find_wine() {
+    local path_candidate candidate
+    path_candidate="$(command -v wine 2>/dev/null || true)"
+    for candidate in "$HOME/.local/bin/wine" "$path_candidate" /opt/homebrew/bin/wine /usr/local/bin/wine; do
+        [[ -n "$candidate" && -x "$candidate" ]] || continue
+        if "$candidate" --version >/dev/null 2>&1; then
+            print -r -- "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+wine="$(find_wine || true)"
+[[ -n "$wine" ]] || {
+    print -u2 '找不到 Wine。請安裝 Wine 後重新啟動遊戲。'
+    exit 1
+}
 # The private prefix links to the original game and saves. Wine prefers
 # its bundled wow64cpu unless the native override is explicit.
 fixed="$WINEPREFIX-Rosetta11"

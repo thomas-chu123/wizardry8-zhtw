@@ -23,9 +23,11 @@
 
 此路線使用 Steam Mac 安裝包內的 32 位元 `Wiz8.exe`。不需要 Fan-Patch、CFAgent 或 Remastered，也不會修改來源目錄。安裝工具只接受已核對的版本，SHA-256 為 `18a74ff61c65b8a2d4cfa11ffce82ad7fef022a94eaf0c2f217e479e981420d2`。其他 Steam 或 GOG 版本需另外驗證。
 
-1. 先以 Wine 執行原版，確認 OpenGL、32 位元色彩可正常啟動。已測試的解析度是 1280×1024，音效為 Miles Fast 2D Positional Audio。
-2. 準備 Python 3.10+、[LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw/releases) 的 macOS 工具鏈（將 bin 加到 PATH，或用 `--compiler` 指定 i686-w64-mingw32-clang++ 完整路徑），並下載[俐方體](https://github.com/ACh-K/Cubic-11)的 `Cubic_11.ttf`。
-3. 在專案根目錄執行以下指令。目標資料夾必須尚未存在。若已安裝，只需執行最後兩行並確認環境變數已設定。
+1. 先依照 Wine 的安裝說明設定環境，並以 Wine 執行 Steam 原版，確認 OpenGL、32 位元色彩可正常啟動。已測試的解析度是 1280×1024，音效為 Miles Fast 2D Positional Audio。
+2. 下載[俐方體](https://github.com/ACh-K/Cubic-11)的 `Cubic_11.ttf`。
+3. 從專案 Releases 下載 macOS 安裝 ZIP，解壓後執行 `install_steam.command`，依提示選擇 Steam 遊戲資料夾和字型。安裝器會先偵測 Wine；若找不到，會提供 Wine 官方 macOS 安裝說明。安裝器會建立獨立繁中副本，並在桌面建立啟動命令。遊戲副本目標路徑必須尚未存在。
+
+若要從原始碼手動安裝，需準備 Python 3.10+、[LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw/releases) 的 macOS 工具鏈（將 bin 加到 PATH，或用 `--compiler` 指定 i686-w64-mingw32-clang++ 完整路徑），並執行：
 
 ```bash
 export WINEPREFIX="$HOME/Library/Application Support/Wine/Wizardry8"
@@ -35,6 +37,8 @@ python3 tools/install_steam.py "$src" "$dest" --font "$HOME/Downloads/Cubic_11.t
 cd "$dest" || exit 1
 wine Wiz8.exe /WINDOW
 ```
+
+維護者可用 `python3 tools/make_macos_installer.py --version 1.0.2` 產生 `dist/Wizardry8-zhtw-macOS-v1.0.2.zip`。此命令使用 `build/srDD_ZHTW.dll`；若要先重編 DLL，需有 LLVM-MinGW 工具鏈。
 
 `/WINDOW` 使用遊戲內建視窗模式，移除此參數可回到全螢幕。視窗預設為 640×480，不跟隨 `3DVideo.CFG`。搭配新版繁中 DLL，可在 `installer/launch_steam.command` 開頭修改 `WINDOW_SIZE="640x480"`，或執行 `W8_WINDOW_SIZE=800x600 wine Wiz8.exe /WINDOW` 單次放大。使用 4:3 尺寸，例如 800x600 或 1024x768。超出桌面工作區時會保留原尺寸。放大時請保留 `ScaleMouseCursor=1` 以換算滑鼠座標。
 

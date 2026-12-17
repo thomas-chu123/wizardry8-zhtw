@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STEAM_SHA256 = "18a74ff61c65b8a2d4cfa11ffce82ad7fef022a94eaf0c2f217e479e981420d2"
 
 
-def install(source: Path, target: Path, font: Path, compiler: str):
+def install(source: Path, target: Path, font: Path, compiler: str, dll: Path | None = None):
     source = source.resolve()
     target = target.resolve()
     if target.exists() or target.is_relative_to(source):
@@ -31,10 +31,15 @@ def install(source: Path, target: Path, font: Path, compiler: str):
     with tempfile.TemporaryDirectory(dir=target.parent) as work:
         stage = Path(work) / "game"
         module = Path(work) / "srDD_ZHTW.dll"
-        subprocess.run([compiler, "-std=c++17", "-DW8_STEAM", "-fasm-blocks",
-                        "-fms-extensions", "-mstackrealign", "-O2", "-static", "-shared",
-                        ROOT / "src/wiz8_zh_tw.cpp", ROOT / "src/steam.def",
-                        "-lopengl32", "-lgdi32", "-luser32", "-o", module], check=True)
+        if dll is None:
+            subprocess.run([compiler, "-std=c++17", "-DW8_STEAM", "-fasm-blocks",
+                            "-fms-extensions", "-mstackrealign", "-O2", "-static", "-shared",
+                            ROOT / "src/wiz8_zh_tw.cpp", ROOT / "src/steam.def",
+                            "-lopengl32", "-lgdi32", "-luser32", "-o", module], check=True)
+        else:
+            if not dll.is_file():
+                raise SystemExit(f"Missing prebuilt Steam DLL: {dll}")
+            shutil.copyfile(dll, module)
         shutil.copytree(source, stage)
         shutil.copyfile(stage / "Dll/srDD_OpenGL.dll", stage / "W8GL.dll")
         shutil.copyfile(module, stage / "Dll" / module.name)
@@ -60,5 +65,6 @@ if __name__ == "__main__":
     parser.add_argument("target", type=Path)
     parser.add_argument("--font", required=True, type=Path)
     parser.add_argument("--compiler", default="i686-w64-mingw32-clang++")
+    parser.add_argument("--dll", type=Path, help="Use a prebuilt Steam DLL instead of compiling")
     args = parser.parse_args()
-    install(args.source, args.target, args.font, args.compiler)
+    install(args.source, args.target, args.font, args.compiler, args.dll)
